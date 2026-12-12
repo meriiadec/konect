@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
+import Champ from "../../../components/Champ";
 import Navbar from "../../../components/Navbar";
 import { normalizeBeninPhone } from "../../../lib/beninPhone.mjs";
 import { supabase } from "../../../lib/supabase";
@@ -14,6 +16,22 @@ const etatInitial = {
   categorie: "",
   telephone_commercant: "",
 };
+
+function validerImages(files) {
+  let erreur;
+
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) {
+      erreur = "Ajoute uniquement des images.";
+    }
+
+    if (file.size > 3 * 1024 * 1024) {
+      erreur = "Chaque image doit faire moins de 3 Mo.";
+    }
+  }
+
+  return erreur;
+}
 
 export default function AjouterProduit() {
   const [form, setForm] = useState(etatInitial);
@@ -33,22 +51,11 @@ export default function AjouterProduit() {
 
   function handleImages(e) {
     const files = Array.from(e.target.files).slice(0, 4);
-    const nouvellesErreurs = {};
-
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) {
-        nouvellesErreurs.images = "Ajoute uniquement des images.";
-      }
-
-      if (file.size > 3 * 1024 * 1024) {
-        nouvellesErreurs.images = "Chaque image doit faire moins de 3 Mo.";
-      }
-    }
 
     previews.forEach((src) => URL.revokeObjectURL(src));
     setImages(files);
     setPreviews(files.map((f) => URL.createObjectURL(f)));
-    setErreurs((etat) => ({ ...etat, ...nouvellesErreurs }));
+    setErreurs((etat) => ({ ...etat, images: validerImages(files) }));
   }
 
   function validerFormulaire(telephone) {
@@ -71,22 +78,26 @@ export default function AjouterProduit() {
       nouvellesErreurs.telephone_commercant = "Numéro WhatsApp béninois invalide. Format : +229 01 XX XX XX XX.";
     }
 
-    if (images.length === 0) {
-      nouvellesErreurs.images = "Ajoute au moins une photo du produit.";
+    const erreurImages = images.length ? validerImages(images) : "Ajoute au moins une photo du produit.";
+    if (erreurImages) {
+      nouvellesErreurs.images = erreurImages;
     }
 
-    setErreurs(nouvellesErreurs);
-    return Object.keys(nouvellesErreurs).length === 0;
+    return nouvellesErreurs;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
 
     const telephone = normalizeBeninPhone(form.telephone_commercant);
-    if (!validerFormulaire(telephone)) {
+    const nouvellesErreurs = validerFormulaire(telephone);
+    if (Object.keys(nouvellesErreurs).length > 0) {
+      flushSync(() => setErreurs(nouvellesErreurs));
+      e.currentTarget.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
 
+    setErreurs({});
     setLoading(true);
 
     const imageUrls = [];
@@ -163,37 +174,32 @@ export default function AjouterProduit() {
         <p className="mb-8 text-gray-400">Publie ton produit sur le catalogue Konect.</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-          <Champ label="Nom du produit" erreur={erreurs.nom}>
-            <input name="nom" value={form.nom} onChange={handleChange} placeholder="Ex: Sac en cuir marron" className="input-konect" />
+          <Champ label="Nom du produit" erreur={erreurs.nom} name="nom" value={form.nom} onChange={handleChange} placeholder="Ex: Sac en cuir marron" />
+
+          <Champ label="Prix (FCFA)" erreur={erreurs.prix} name="prix" value={form.prix} onChange={handleChange} inputMode="numeric" placeholder="Ex: 15000" />
+
+          <Champ as="textarea" label="Description" name="description" value={form.description} onChange={handleChange} placeholder="Décris ton produit en quelques mots..." rows={3} />
+
+          <Champ as="select" label="Catégorie" erreur={erreurs.categorie} name="categorie" value={form.categorie} onChange={handleChange}>
+            <option value="">Choisir une catégorie</option>
+            <option value="alimentation">Alimentation</option>
+            <option value="electronique">Électronique</option>
+            <option value="mode">Mode et vêtements</option>
+            <option value="beaute">Beauté et cosmétiques</option>
+            <option value="maison">Maison et déco</option>
+            <option value="autre">Autre</option>
           </Champ>
 
-          <Champ label="Prix (FCFA)" erreur={erreurs.prix}>
-            <input name="prix" value={form.prix} onChange={handleChange} inputMode="numeric" placeholder="Ex: 15000" className="input-konect" />
-          </Champ>
+          <Champ label="Ton numéro WhatsApp" erreur={erreurs.telephone_commercant} type="tel" name="telephone_commercant" value={form.telephone_commercant} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" />
 
-          <Champ label="Description">
-            <textarea name="description" value={form.description} onChange={handleChange} placeholder="Décris ton produit en quelques mots..." rows={3} className="input-konect" />
-          </Champ>
-
-          <Champ label="Catégorie" erreur={erreurs.categorie}>
-            <select name="categorie" value={form.categorie} onChange={handleChange} className="input-konect">
-              <option value="">Choisir une catégorie</option>
-              <option value="alimentation">Alimentation</option>
-              <option value="electronique">Électronique</option>
-              <option value="mode">Mode et vêtements</option>
-              <option value="beaute">Beauté et cosmétiques</option>
-              <option value="maison">Maison et déco</option>
-              <option value="autre">Autre</option>
-            </select>
-          </Champ>
-
-          <Champ label="Ton numéro WhatsApp" erreur={erreurs.telephone_commercant}>
-            <input type="tel" name="telephone_commercant" value={form.telephone_commercant} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" className="input-konect" />
-          </Champ>
-
-          <Champ label="Photos du produit" erreur={erreurs.images}>
-            <input type="file" accept="image/*" multiple onChange={handleImages} className="input-konect" />
-            {previews.length > 0 && (
+          <Champ
+            label="Photos du produit"
+            erreur={erreurs.images}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleImages}
+            complement={previews.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-3">
                 {previews.map((src) => (
                   <div key={src} className="relative h-24 w-24 overflow-hidden rounded-lg border border-zinc-700">
@@ -202,7 +208,7 @@ export default function AjouterProduit() {
                 ))}
               </div>
             )}
-          </Champ>
+          />
 
           {erreurs.general && <p className="text-sm text-red-400">{erreurs.general}</p>}
 
@@ -212,15 +218,5 @@ export default function AjouterProduit() {
         </form>
       </section>
     </main>
-  );
-}
-
-function Champ({ label, erreur, children }) {
-  return (
-    <div>
-      <label className="mb-1 block text-sm text-gray-400">{label}</label>
-      {children}
-      {erreur && <p className="mt-1 text-sm text-red-400">{erreur}</p>}
-    </div>
   );
 }

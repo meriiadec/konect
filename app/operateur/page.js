@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { flushSync } from "react-dom";
+import Champ from "../../components/Champ";
 import Navbar from "../../components/Navbar";
 import { normalizeBeninPhone } from "../../lib/beninPhone.mjs";
 import { supabase } from "../../lib/supabase";
@@ -47,18 +49,21 @@ export default function Operateur() {
       nouvellesErreurs.disponibilite = "Choisis ta disponibilité.";
     }
 
-    setErreurs(nouvellesErreurs);
-    return Object.keys(nouvellesErreurs).length === 0;
+    return nouvellesErreurs;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
 
     const telephone = normalizeBeninPhone(form.telephone);
-    if (!validerFormulaire(telephone)) {
+    const nouvellesErreurs = validerFormulaire(telephone);
+    if (Object.keys(nouvellesErreurs).length > 0) {
+      flushSync(() => setErreurs(nouvellesErreurs));
+      e.currentTarget.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
 
+    setErreurs({});
     setLoading(true);
 
     const donnees = {
@@ -106,36 +111,26 @@ export default function Operateur() {
         <p className="mb-8 text-gray-400">Choisis ton rôle, travaille à ton rythme, gagne ta commission.</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-          <Champ label="Ton nom complet" erreur={erreurs.nom}>
-            <input name="nom" value={form.nom} onChange={handleChange} placeholder="Ex: Kofi Mensah" className="input-konect" />
+          <Champ label="Ton nom complet" erreur={erreurs.nom} name="nom" value={form.nom} onChange={handleChange} placeholder="Ex: Kofi Mensah" />
+
+          <Champ label="Numéro de téléphone" erreur={erreurs.telephone} type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" />
+
+          <Champ as="select" label="Ton rôle" erreur={erreurs.role} name="role" value={form.role} onChange={handleChange}>
+            <option value="">Choisir un rôle</option>
+            <option value="livreur">Livreur - je livre les commandes</option>
+            <option value="closer">Closer - je convaincs les clients</option>
+            <option value="prospecteur">Prospecteur - je trouve des commerçants</option>
+            <option value="community">Community builder - je ramène des clients</option>
           </Champ>
 
-          <Champ label="Numéro de téléphone" erreur={erreurs.telephone}>
-            <input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" className="input-konect" />
-          </Champ>
+          <Champ label="Zone / quartier" erreur={erreurs.zone} name="zone" value={form.zone} onChange={handleChange} placeholder="Ex: Cadjehoun, Akpakpa..." />
 
-          <Champ label="Ton rôle" erreur={erreurs.role}>
-            <select name="role" value={form.role} onChange={handleChange} className="input-konect">
-              <option value="">Choisir un rôle</option>
-              <option value="livreur">Livreur - je livre les commandes</option>
-              <option value="closer">Closer - je convaincs les clients</option>
-              <option value="prospecteur">Prospecteur - je trouve des commerçants</option>
-              <option value="community">Community builder - je ramène des clients</option>
-            </select>
-          </Champ>
-
-          <Champ label="Zone / quartier" erreur={erreurs.zone}>
-            <input name="zone" value={form.zone} onChange={handleChange} placeholder="Ex: Cadjehoun, Akpakpa..." className="input-konect" />
-          </Champ>
-
-          <Champ label="Disponibilité" erreur={erreurs.disponibilite}>
-            <select name="disponibilite" value={form.disponibilite} onChange={handleChange} className="input-konect">
-              <option value="">Choisir</option>
-              <option value="temps_plein">Temps plein</option>
-              <option value="matin">Matin seulement</option>
-              <option value="aprem">Après-midi seulement</option>
-              <option value="weekend">Week-end seulement</option>
-            </select>
+          <Champ as="select" label="Disponibilité" erreur={erreurs.disponibilite} name="disponibilite" value={form.disponibilite} onChange={handleChange}>
+            <option value="">Choisir</option>
+            <option value="temps_plein">Temps plein</option>
+            <option value="matin">Matin seulement</option>
+            <option value="aprem">Après-midi seulement</option>
+            <option value="weekend">Week-end seulement</option>
           </Champ>
 
           {erreurs.general && <p className="text-sm text-red-400">{erreurs.general}</p>}
@@ -146,15 +141,5 @@ export default function Operateur() {
         </form>
       </section>
     </main>
-  );
-}
-
-function Champ({ label, erreur, children }) {
-  return (
-    <div>
-      <label className="mb-1 block text-sm text-gray-400">{label}</label>
-      {children}
-      {erreur && <p className="mt-1 text-sm text-red-400">{erreur}</p>}
-    </div>
   );
 }
