@@ -41,18 +41,18 @@ export default function Admin() {
   const [onglet, setOnglet] = useState("produits");
   const [page, setPage] = useState(1);
 
-  const chargerDonnees = useCallback(async (signal) => {
-    try {
-      const data = await lireSession("", signal);
+  const chargerDonnees = useCallback((signal) => lireSession("", signal)
+    .then((data) => {
       if (signal?.aborted) return;
       setAccess(Boolean(data));
       setTotaux(data?.counts ?? null);
-    } catch (error) {
+    })
+    .catch((error) => {
       if (!signal?.aborted) setErreurChargement(error.message || "Impossible de charger les données.");
-    } finally {
+    })
+    .finally(() => {
       if (!signal?.aborted) setChargement(false);
-    }
-  }, []);
+    }), []);
 
   useEffect(() => {
     const controller = new AbortController();
