@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Navbar from "../../components/Navbar";
+import { normalizeBeninPhone } from "../../lib/beninPhone.mjs";
 import { supabase } from "../../lib/supabase";
 
 const etatInitial = {
@@ -23,15 +24,15 @@ export default function Operateur() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function validerFormulaire() {
+  function validerFormulaire(telephone) {
     const nouvellesErreurs = {};
 
     if (form.nom.trim().length < 3) {
       nouvellesErreurs.nom = "Le nom doit contenir au moins 3 caractères.";
     }
 
-    if (!/^[0-9]{8,12}$/.test(form.telephone.replace(/\s/g, ""))) {
-      nouvellesErreurs.telephone = "Numéro invalide. Utilise uniquement des chiffres (8 à 12).";
+    if (!telephone) {
+      nouvellesErreurs.telephone = "Numéro béninois invalide. Format : +229 01 XX XX XX XX.";
     }
 
     if (!form.role) {
@@ -53,7 +54,8 @@ export default function Operateur() {
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (!validerFormulaire()) {
+    const telephone = normalizeBeninPhone(form.telephone);
+    if (!validerFormulaire(telephone)) {
       return;
     }
 
@@ -62,7 +64,7 @@ export default function Operateur() {
     const donnees = {
       ...form,
       nom: form.nom.trim(),
-      telephone: form.telephone.replace(/\s/g, ""),
+      telephone,
       zone: form.zone.trim(),
     };
     const { error } = await supabase.from("operateurs").insert([donnees]);
@@ -109,7 +111,7 @@ export default function Operateur() {
           </Champ>
 
           <Champ label="Numéro de téléphone" erreur={erreurs.telephone}>
-            <input name="telephone" value={form.telephone} onChange={handleChange} inputMode="numeric" placeholder="Ex: 97000000" className="input-konect" />
+            <input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" className="input-konect" />
           </Champ>
 
           <Champ label="Ton rôle" erreur={erreurs.role}>

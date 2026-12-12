@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import Navbar from "../../components/Navbar";
+import { normalizeBeninPhone } from "../../lib/beninPhone.mjs";
 import { supabase } from "../../lib/supabase";
 
 const etatInitial = {
@@ -23,7 +24,7 @@ export default function Commercant() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  function validerFormulaire() {
+  function validerFormulaire(telephone) {
     const nouvellesErreurs = {};
 
     if (form.nom.trim().length < 3) {
@@ -38,9 +39,8 @@ export default function Commercant() {
       nouvellesErreurs.secteur = "Choisis un secteur.";
     }
 
-    const telephoneNettoye = form.telephone.replace(/\s/g, "");
-    if (!/^[0-9]{8,12}$/.test(telephoneNettoye)) {
-      nouvellesErreurs.telephone = "Numéro invalide. Utilise uniquement des chiffres (8 à 12).";
+    if (!telephone) {
+      nouvellesErreurs.telephone = "Numéro béninois invalide. Format : +229 01 XX XX XX XX.";
     }
 
     if (form.zone.trim().length < 2) {
@@ -54,7 +54,8 @@ export default function Commercant() {
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (!validerFormulaire()) {
+    const telephone = normalizeBeninPhone(form.telephone);
+    if (!validerFormulaire(telephone)) {
       return;
     }
 
@@ -64,7 +65,7 @@ export default function Commercant() {
       ...form,
       nom: form.nom.trim(),
       boutique: form.boutique.trim(),
-      telephone: form.telephone.replace(/\s/g, ""),
+      telephone,
       zone: form.zone.trim(),
     };
     const { error } = await supabase.from("commercants").insert([donnees]);
@@ -126,7 +127,7 @@ export default function Commercant() {
           </Champ>
 
           <Champ label="Numéro de téléphone" erreur={erreurs.telephone}>
-            <input name="telephone" value={form.telephone} onChange={handleChange} inputMode="numeric" placeholder="Ex: 97000000" className="input-konect" />
+            <input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" className="input-konect" />
           </Champ>
 
           <Champ label="Zone / quartier" erreur={erreurs.zone}>

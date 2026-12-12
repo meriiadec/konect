@@ -3,7 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "../../components/Navbar";
 import ProductPhotoGallery from "../../components/ProductPhotoGallery";
+import { buildBeninWhatsAppUrl } from "../../lib/beninPhone.mjs";
 import { supabase } from "../../lib/supabase";
+
+function normaliserRecherche(texte) {
+  return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
 
 export default function Produits() {
   const [produits, setProduits] = useState([]);
@@ -44,12 +49,13 @@ export default function Produits() {
   }, []);
 
   const filtres = useMemo(() => {
+    const terme = normaliserRecherche(recherche);
     return produits.filter((p) => {
       const nom = p.nom || "";
       const categorieProduit = p.categorie || "";
       const matchRecherche =
-        nom.toLowerCase().includes(recherche.toLowerCase()) ||
-        categorieProduit.toLowerCase().includes(recherche.toLowerCase());
+        normaliserRecherche(nom).includes(terme) ||
+        normaliserRecherche(categorieProduit).includes(terme);
       const matchCategorie = categorie === "" || categorieProduit === categorie;
       return matchRecherche && matchCategorie;
     });
@@ -90,14 +96,29 @@ export default function Produits() {
         {loading && <p className="text-gray-500">Chargement...</p>}
         {erreur && <p className="text-red-400">{erreur}</p>}
 
-        {!loading && !erreur && filtres.length === 0 && (
+        {!loading && !erreur && produits.length === 0 && (
           <p className="text-gray-500">Aucun produit disponible pour l&apos;instant.</p>
+        )}
+
+        {!loading && !erreur && produits.length > 0 && filtres.length === 0 && (
+          <div>
+            <p className="text-gray-400">Aucun produit ne correspond à votre recherche.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setRecherche("");
+                setCategorie("");
+              }}
+              className="mt-4 rounded-full border border-white px-4 py-2 text-sm font-semibold transition hover:bg-white hover:text-black"
+            >
+              Effacer les filtres
+            </button>
+          </div>
         )}
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filtres.map((p) => {
-            const telephone = String(p.telephone_commercant || "").replace(/\D/g, "");
-            const lienWhatsapp = telephone ? `https://wa.me/${telephone}` : "#";
+            const lienWhatsapp = buildBeninWhatsAppUrl(p.telephone_commercant);
 
             return (
               <article key={p.id} className="flex flex-col overflow-hidden rounded-lg bg-zinc-900">
@@ -110,9 +131,11 @@ export default function Produits() {
                   {p.description && <p className="text-sm leading-6 text-gray-400">{p.description}</p>}
                   <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                     <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs text-gray-400">{p.categorie}</span>
-                    <a href={lienWhatsapp} target="_blank" rel="noreferrer" className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold transition hover:bg-green-500">
-                      Commander
-                    </a>
+                    {lienWhatsapp && (
+                      <a href={lienWhatsapp} target="_blank" rel="noreferrer" className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold transition hover:bg-green-500">
+                        Commander
+                      </a>
+                    )}
                   </div>
                 </div>
               </article>

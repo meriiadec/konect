@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Navbar from "../../../components/Navbar";
+import { normalizeBeninPhone } from "../../../lib/beninPhone.mjs";
 import { supabase } from "../../../lib/supabase";
 
 const etatInitial = {
@@ -50,7 +51,7 @@ export default function AjouterProduit() {
     setErreurs((etat) => ({ ...etat, ...nouvellesErreurs }));
   }
 
-  function validerFormulaire() {
+  function validerFormulaire(telephone) {
     const nouvellesErreurs = {};
     const prix = Number(form.prix);
 
@@ -66,8 +67,8 @@ export default function AjouterProduit() {
       nouvellesErreurs.categorie = "Choisis une catégorie.";
     }
 
-    if (!/^[0-9]{8,15}$/.test(form.telephone_commercant.replace(/\s/g, ""))) {
-      nouvellesErreurs.telephone_commercant = "Numéro WhatsApp invalide.";
+    if (!telephone) {
+      nouvellesErreurs.telephone_commercant = "Numéro WhatsApp béninois invalide. Format : +229 01 XX XX XX XX.";
     }
 
     if (images.length === 0) {
@@ -81,7 +82,8 @@ export default function AjouterProduit() {
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (!validerFormulaire()) {
+    const telephone = normalizeBeninPhone(form.telephone_commercant);
+    if (!validerFormulaire(telephone)) {
       return;
     }
 
@@ -113,7 +115,7 @@ export default function AjouterProduit() {
       prix: Number(form.prix),
       description: form.description.trim(),
       categorie: form.categorie,
-      telephone_commercant: form.telephone_commercant.replace(/\s/g, ""),
+      telephone_commercant: telephone,
       images: imageUrls,
       statut: "pending",
     };
@@ -143,9 +145,9 @@ export default function AjouterProduit() {
             <Link href="/produits" className="rounded-full bg-orange-500 px-8 py-4 font-semibold transition hover:bg-orange-400">
               Voir le catalogue
             </Link>
-            <Link href="/produits/ajouter" className="rounded-full border border-white px-8 py-4 font-semibold transition hover:bg-white hover:text-black">
+            <button type="button" onClick={() => setEnvoye(false)} className="rounded-full border border-white px-8 py-4 font-semibold transition hover:bg-white hover:text-black">
               Ajouter un autre
-            </Link>
+            </button>
           </div>
         </div>
       </main>
@@ -186,7 +188,7 @@ export default function AjouterProduit() {
           </Champ>
 
           <Champ label="Ton numéro WhatsApp" erreur={erreurs.telephone_commercant}>
-            <input name="telephone_commercant" value={form.telephone_commercant} onChange={handleChange} inputMode="numeric" placeholder="Ex: 22997000000" className="input-konect" />
+            <input type="tel" name="telephone_commercant" value={form.telephone_commercant} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" className="input-konect" />
           </Champ>
 
           <Champ label="Photos du produit" erreur={erreurs.images}>
