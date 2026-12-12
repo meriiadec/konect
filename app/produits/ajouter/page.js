@@ -7,6 +7,11 @@ import { flushSync } from "react-dom";
 import Champ from "../../../components/Champ";
 import Navbar from "../../../components/Navbar";
 import { normalizeBeninPhone } from "../../../lib/beninPhone.mjs";
+import {
+  MAX_PRODUCT_PHOTOS,
+  submitProductWithPhotos,
+  validateProductPhotos,
+} from "../../../lib/productPhotos.mjs";
 import { supabase } from "../../../lib/supabase";
 
 const etatInitial = {
@@ -16,22 +21,6 @@ const etatInitial = {
   categorie: "",
   telephone_commercant: "",
 };
-
-function validerImages(files) {
-  let erreur;
-
-  for (const file of files) {
-    if (!file.type.startsWith("image/")) {
-      erreur = "Ajoute uniquement des images.";
-    }
-
-    if (file.size > 3 * 1024 * 1024) {
-      erreur = "Chaque image doit faire moins de 3 Mo.";
-    }
-  }
-
-  return erreur;
-}
 
 export default function AjouterProduit() {
   const [form, setForm] = useState(etatInitial);
@@ -50,12 +39,25 @@ export default function AjouterProduit() {
   }
 
   function handleImages(e) {
-    const files = Array.from(e.target.files).slice(0, 4);
+    const files = Array.from(e.target.files || []).slice(0, MAX_PRODUCT_PHOTOS);
+    const erreurImages = validateProductPhotos(files, { required: false });
 
     previews.forEach((src) => URL.revokeObjectURL(src));
     setImages(files);
-    setPreviews(files.map((f) => URL.createObjectURL(f)));
-    setErreurs((etat) => ({ ...etat, images: validerImages(files) }));
+    setPreviews(
+      files
+        .filter((file) => typeof file.type === "string" && file.type.startsWith("image/"))
+        .map((file) => URL.createObjectURL(file)),
+    );
+    setErreurs((etat) => {
+      const prochain = { ...etat };
+      if (erreurImages) {
+        prochain.images = erreurImages;
+      } else {
+        delete prochain.images;
+      }
+      return prochain;
+    });
   }
 
   function validerFormulaire(telephone) {
@@ -78,7 +80,7 @@ export default function AjouterProduit() {
       nouvellesErreurs.telephone_commercant = "Numéro WhatsApp béninois invalide. Format : +229 01 XX XX XX XX.";
     }
 
-    const erreurImages = images.length ? validerImages(images) : "Ajoute au moins une photo du produit.";
+    const erreurImages = validateProductPhotos(images, { required: true });
     if (erreurImages) {
       nouvellesErreurs.images = erreurImages;
     }
@@ -100,49 +102,39 @@ export default function AjouterProduit() {
     setErreurs({});
     setLoading(true);
 
-    const imageUrls = [];
-
-    for (const image of images) {
-      const extension = image.name.split(".").pop();
-      const nomFichier = `${crypto.randomUUID()}.${extension}`;
-      const { error } = await supabase.storage.from("produits").upload(nomFichier, image, {
-        cacheControl: "3600",
-        upsert: false,
+    try {
+      const nouveauProduit = {
+        nom: form.nom.trim(),
+        prix: Number(form.prix),
+        description: form.description.trim(),
+        categorie: form.categorie,
+        telephone_commercant: telephone,
+      };
+      const resultat = await submitProductWithPhotos({
+        supabaseClient: supabase,
+        product: nouveauProduit,
+        files: images,
       });
 
-      if (error) {
-        setErreurs({ general: "Une image n&apos;a pas pu être envoyée. Réessaie." });
-        console.error(error);
-        setLoading(false);
+      if (!resultat.ok) {
+        if (resultat.fieldError) {
+          setErreurs({ images: resultat.fieldError });
+        } else {
+          setErreurs({ general: resultat.error });
+          if (resultat.cause) {
+            console.error(resultat.cause);
+          }
+        }
         return;
       }
 
-      const { data } = supabase.storage.from("produits").getPublicUrl(nomFichier);
-      imageUrls.push(data.publicUrl);
-    }
-
-    const nouveauProduit = {
-      nom: form.nom.trim(),
-      prix: Number(form.prix),
-      description: form.description.trim(),
-      categorie: form.categorie,
-      telephone_commercant: telephone,
-      images: imageUrls,
-      statut: "pending",
-    };
-    const { error } = await supabase.from("produits").insert([nouveauProduit]);
-
-    if (error) {
-      setErreurs({ general: "Erreur lors de la publication. Réessaie." });
-      console.error(error);
-    } else {
       setEnvoye(true);
       setForm(etatInitial);
       setImages([]);
       setPreviews([]);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   if (envoye) {
