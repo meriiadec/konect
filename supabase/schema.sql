@@ -111,6 +111,49 @@ on public.produits for select
 to anon
 using (statut = 'published');
 
-insert into storage.buckets (id, name, public)
-values ('produits', 'produits', true)
-on conflict (id) do update set public = true;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('produits', 'produits', true, 3145728, array['image/*'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.is_unreferenced_produit_image(object_name text)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select coalesce(object_name, '') <> ''
+    and not exists (
+      select 1
+      from public.produits
+      where exists (
+        select 1
+        from unnest(images) as img
+        where right(img, length('/produits/' || object_name)) = '/produits/' || object_name
+      )
+    );
+$$;
+
+drop policy if exists "Public read produits images" on storage.objects;
+create policy "Public read produits images"
+on storage.objects for select
+to anon
+using (bucket_id = 'produits');
+
+drop policy if exists "Public insert produits images" on storage.objects;
+create policy "Public insert produits images"
+on storage.objects for insert
+to anon
+with check (bucket_id = 'produits');
+
+drop policy if exists "Public delete unreferenced produits images" on storage.objects;
+create policy "Public delete unreferenced produits images"
+on storage.objects for delete
+to anon
+using (
+  bucket_id = 'produits'
+  and created_at > now() - interval '15 minutes'
+  and public.is_unreferenced_produit_image(name)
+);
