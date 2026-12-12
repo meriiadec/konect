@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "../../components/Navbar";
+import { buildBeninWhatsAppUrl } from "../../lib/beninPhone.mjs";
 import { supabase } from "../../lib/supabase";
 
 export default function Produits() {
@@ -96,8 +97,7 @@ export default function Produits() {
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filtres.map((p) => {
-            const telephone = String(p.telephone_commercant || "").replace(/\D/g, "");
-            const lienWhatsapp = telephone ? `https://wa.me/${telephone}` : "#";
+            const lienWhatsapp = buildBeninWhatsAppUrl(p.telephone_commercant);
 
             return (
               <article key={p.id} className="flex flex-col overflow-hidden rounded-lg bg-zinc-900">
@@ -119,9 +119,11 @@ export default function Produits() {
                   {p.description && <p className="text-sm leading-6 text-gray-400">{p.description}</p>}
                   <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                     <span className="rounded-full bg-zinc-800 px-3 py-1 text-xs text-gray-400">{p.categorie}</span>
-                    <a href={lienWhatsapp} target="_blank" rel="noreferrer" className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold transition hover:bg-green-500">
-                      Commander
-                    </a>
+                    {lienWhatsapp && (
+                      <a href={lienWhatsapp} target="_blank" rel="noreferrer" className="rounded-full bg-green-600 px-4 py-2 text-sm font-semibold transition hover:bg-green-500">
+                        Commander
+                      </a>
+                    )}
                   </div>
                 </div>
               </article>
