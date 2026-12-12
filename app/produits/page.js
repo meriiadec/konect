@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import Navbar from "../../components/Navbar";
+import ProductPhotoGallery from "../../components/ProductPhotoGallery";
 import { supabase } from "../../lib/supabase";
 
 export default function Produits() {
@@ -101,16 +101,7 @@ export default function Produits() {
 
             return (
               <article key={p.id} className="flex flex-col overflow-hidden rounded-lg bg-zinc-900">
-                {p.images?.length > 0 && (
-                  <div className="relative h-48 w-full">
-                    <Image src={p.images[0]} alt={p.nom || "Produit Konect"} fill sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw" className="object-cover" />
-                    {p.images.length > 1 && (
-                      <span className="absolute bottom-2 right-2 rounded-full bg-black/70 px-2 py-1 text-xs">
-                        +{p.images.length - 1} photos
-                      </span>
-                    )}
-                  </div>
-                )}
+                <ProductPhotoGallery images={p.images} productName={p.nom} price={p.prix} />
                 <div className="flex flex-1 flex-col gap-3 p-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="text-lg font-bold">{p.nom}</h3>
