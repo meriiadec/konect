@@ -25,13 +25,13 @@ Ouvre ensuite `http://localhost:3000`.
 
 ## Variables d'environnement
 
-Copie `.env.example` vers `.env.local`, puis renseigne :
+Crée un fichier `.env.local`, puis renseigne :
 
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `ADMIN_PASSWORD`
 - `ADMIN_SESSION_SECRET`
-- `SUPABASE_SERVICE_ROLE_KEY` si tu veux que les routes admin lisent les données côté serveur avec les droits serveur.
+- `SUPABASE_SERVICE_ROLE_KEY` (obligatoire pour le chargement du tableau de bord et la modération des produits ; côté serveur uniquement, sans préfixe `NEXT_PUBLIC_`).
 
 Ne partage jamais `.env.local`, `ADMIN_PASSWORD` ou `SUPABASE_SERVICE_ROLE_KEY`.
 
