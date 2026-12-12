@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Champ from "../../components/Champ";
 import Navbar from "../../components/Navbar";
+import Pagination from "../../components/Pagination";
 import ProductPhotoGallery from "../../components/ProductPhotoGallery";
 import { buildBeninWhatsAppUrl } from "../../lib/beninPhone.mjs";
+import { selectCatalogue } from "../../lib/catalogue.mjs";
 import { supabase } from "../../lib/supabase";
-
-function normaliserRecherche(texte) {
-  return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-}
 
 export default function Produits() {
   const [produits, setProduits] = useState([]);
@@ -17,50 +15,48 @@ export default function Produits() {
   const [erreur, setErreur] = useState("");
   const [recherche, setRecherche] = useState("");
   const [categorie, setCategorie] = useState("");
+  const [page, setPage] = useState(1);
+  const [count, setCount] = useState(null);
 
   useEffect(() => {
-    let actif = true;
+    const controller = new AbortController();
 
     async function chargerProduits() {
-      const { data, error } = await supabase
-        .from("produits")
-        .select("*")
-        .eq("statut", "published")
-        .order("created_at", { ascending: false });
+      const { data, count, error } = await selectCatalogue(supabase, { page, recherche, categorie })
+        .abortSignal(controller.signal);
 
-      if (!actif) {
+      if (controller.signal.aborted) {
         return;
       }
 
-      if (error) {
+      if (error || count === null) {
         setErreur("Impossible de charger le catalogue pour le moment.");
         console.error(error);
       } else {
         setProduits(data || []);
+        setCount(count);
       }
 
       setLoading(false);
     }
 
-    chargerProduits();
+    const timer = setTimeout(chargerProduits, recherche ? 250 : 0);
 
     return () => {
-      actif = false;
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, []);
+  }, [page, categorie, recherche]);
 
-  const filtres = useMemo(() => {
-    const terme = normaliserRecherche(recherche);
-    return produits.filter((p) => {
-      const nom = p.nom || "";
-      const categorieProduit = p.categorie || "";
-      const matchRecherche =
-        normaliserRecherche(nom).includes(terme) ||
-        normaliserRecherche(categorieProduit).includes(terme);
-      const matchCategorie = categorie === "" || categorieProduit === categorie;
-      return matchRecherche && matchCategorie;
-    });
-  }, [categorie, produits, recherche]);
+  function changerPage(nouvellePage) {
+    setPage(nouvellePage);
+    setCount(null);
+    setProduits([]);
+    setErreur("");
+    setLoading(true);
+  }
+
+  const filtresActifs = Boolean(recherche || categorie);
 
   return (
     <main className="min-h-screen bg-[#090909] text-white">
@@ -81,12 +77,23 @@ export default function Produits() {
               label="Rechercher un produit"
               type="text"
               value={recherche}
-              onChange={(e) => setRecherche(e.target.value)}
+              onChange={(e) => {
+                setRecherche(e.target.value);
+                changerPage(1);
+              }}
               placeholder="Rechercher un produit..."
             />
           </div>
           <div className="w-full">
-            <Champ as="select" label="Catégorie" value={categorie} onChange={(e) => setCategorie(e.target.value)}>
+            <Champ
+              as="select"
+              label="Catégorie"
+              value={categorie}
+              onChange={(e) => {
+                setCategorie(e.target.value);
+                changerPage(1);
+              }}
+            >
               <option value="">Toutes catégories</option>
               <option value="alimentation">Alimentation</option>
               <option value="electronique">Électronique</option>
@@ -101,11 +108,11 @@ export default function Produits() {
         {loading && <p className="text-gray-500">Chargement...</p>}
         {erreur && <p className="text-red-400">{erreur}</p>}
 
-        {!loading && !erreur && produits.length === 0 && (
+        {!loading && !erreur && !filtresActifs && produits.length === 0 && (
           <p className="text-gray-500">Aucun produit disponible pour l&apos;instant.</p>
         )}
 
-        {!loading && !erreur && produits.length > 0 && filtres.length === 0 && (
+        {!loading && !erreur && filtresActifs && produits.length === 0 && (
           <div>
             <p className="text-gray-400">Aucun produit ne correspond à votre recherche.</p>
             <button
@@ -113,6 +120,7 @@ export default function Produits() {
               onClick={() => {
                 setRecherche("");
                 setCategorie("");
+                changerPage(1);
               }}
               className="mt-4 rounded-full border border-white px-4 py-2 text-sm font-semibold transition hover:bg-white hover:text-black"
             >
@@ -122,7 +130,7 @@ export default function Produits() {
         )}
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filtres.map((p) => {
+          {produits.map((p) => {
             const lienWhatsapp = buildBeninWhatsAppUrl(p.telephone_commercant);
 
             return (
@@ -147,6 +155,7 @@ export default function Produits() {
             );
           })}
         </div>
+        <Pagination page={page} count={count} onPageChange={changerPage} loading={loading} />
       </section>
     </main>
   );

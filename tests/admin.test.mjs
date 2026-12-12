@@ -10,7 +10,7 @@ const hooks = registerHooks({
     if (specifier === "server-only") {
       return nextResolve("next/dist/compiled/server-only/empty.js", context);
     }
-    if (specifier.startsWith("../") && specifier.includes("/lib/") && !specifier.endsWith(".js")) {
+    if (specifier.startsWith("../") && specifier.includes("/lib/") && !/\.m?js$/.test(specifier)) {
       return nextResolve(specifier + ".js", context);
     }
     return nextResolve(specifier, context);
@@ -24,8 +24,8 @@ process.env.ADMIN_SESSION_SECRET = "test-secret";
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
 
-function sessionRequest(cookie) {
-  return new NextRequest("http://localhost/api/admin/session", {
+function sessionRequest(cookie, query = "") {
+  return new NextRequest(`http://localhost/api/admin/session${query}`, {
     headers: cookie ? { Cookie: `${COOKIE_NAME}=${cookie}` } : {},
   });
 }
@@ -62,6 +62,12 @@ test("valid sessions return empty dashboard data and can update a product", asyn
   const produit = { id: 1, statut: "published" };
   t.mock.method(globalThis, "fetch", async (_url, init) => {
     assert.equal(new Headers(init.headers).get("apikey"), "test-key");
+    if (init.method === "HEAD") {
+      return new Response(null, { headers: { "content-range": "*/0" } });
+    }
+    if (init.method === "GET") {
+      return Response.json([], { headers: { "content-range": "*/0" } });
+    }
     return Response.json(init.method === "PATCH" ? produit : []);
   });
   const cookie = createAdminSessionValue();
@@ -70,9 +76,14 @@ test("valid sessions return empty dashboard data and can update a product", asyn
   assert.equal(session.status, 200);
   assert.deepEqual(await session.json(), {
     authenticated: true,
-    commercants: [],
-    operateurs: [],
-    produits: [],
+    counts: { commercants: 0, operateurs: 0, produits: 0, pending: 0 },
+  });
+  const page = await GET(sessionRequest(cookie, "?tab=produits"));
+  assert.equal(page.status, 200);
+  assert.deepEqual(await page.json(), {
+    authenticated: true,
+    rows: [],
+    count: 0,
   });
 
   const updated = await updateProduct(cookie);
