@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Champ from "../../components/Champ";
 import Navbar from "../../components/Navbar";
 import ProductPhotoGallery from "../../components/ProductPhotoGallery";
 import { buildBeninWhatsAppUrl } from "../../lib/beninPhone.mjs";
@@ -75,22 +76,26 @@ export default function Produits() {
         <p className="mb-8 text-gray-400">Tous les produits disponibles à Cotonou.</p>
 
         <div className="mb-8 flex flex-wrap gap-4">
-          <input
-            type="text"
-            value={recherche}
-            onChange={(e) => setRecherche(e.target.value)}
-            placeholder="Rechercher un produit..."
-            className="input-konect min-w-64 flex-1"
-          />
-          <select value={categorie} onChange={(e) => setCategorie(e.target.value)} className="input-konect sm:w-56">
-            <option value="">Toutes catégories</option>
-            <option value="alimentation">Alimentation</option>
-            <option value="electronique">Électronique</option>
-            <option value="mode">Mode et vêtements</option>
-            <option value="beaute">Beauté et cosmétiques</option>
-            <option value="maison">Maison et déco</option>
-            <option value="autre">Autre</option>
-          </select>
+          <div className="min-w-64 flex-1">
+            <Champ
+              label="Rechercher un produit"
+              type="text"
+              value={recherche}
+              onChange={(e) => setRecherche(e.target.value)}
+              placeholder="Rechercher un produit..."
+            />
+          </div>
+          <div className="w-full">
+            <Champ as="select" label="Catégorie" value={categorie} onChange={(e) => setCategorie(e.target.value)}>
+              <option value="">Toutes catégories</option>
+              <option value="alimentation">Alimentation</option>
+              <option value="electronique">Électronique</option>
+              <option value="mode">Mode et vêtements</option>
+              <option value="beaute">Beauté et cosmétiques</option>
+              <option value="maison">Maison et déco</option>
+              <option value="autre">Autre</option>
+            </Champ>
+          </div>
         </div>
 
         {loading && <p className="text-gray-500">Chargement...</p>}

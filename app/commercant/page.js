@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { flushSync } from "react-dom";
+import Champ from "../../components/Champ";
 import Navbar from "../../components/Navbar";
 import { normalizeBeninPhone } from "../../lib/beninPhone.mjs";
 import { supabase } from "../../lib/supabase";
@@ -47,18 +49,21 @@ export default function Commercant() {
       nouvellesErreurs.zone = "Indique ta zone ou ton quartier.";
     }
 
-    setErreurs(nouvellesErreurs);
-    return Object.keys(nouvellesErreurs).length === 0;
+    return nouvellesErreurs;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
 
     const telephone = normalizeBeninPhone(form.telephone);
-    if (!validerFormulaire(telephone)) {
+    const nouvellesErreurs = validerFormulaire(telephone);
+    if (Object.keys(nouvellesErreurs).length > 0) {
+      flushSync(() => setErreurs(nouvellesErreurs));
+      e.currentTarget.querySelector('[aria-invalid="true"]')?.focus();
       return;
     }
 
+    setErreurs({});
     setLoading(true);
 
     const donnees = {
@@ -107,32 +112,22 @@ export default function Commercant() {
         <p className="mb-8 text-gray-400">Rejoins Konect et commence à vendre plus dès aujourd&apos;hui.</p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-          <Champ label="Ton nom complet" erreur={erreurs.nom}>
-            <input name="nom" value={form.nom} onChange={handleChange} placeholder="Ex: Adjoua Koffi" className="input-konect" />
+          <Champ label="Ton nom complet" erreur={erreurs.nom} name="nom" value={form.nom} onChange={handleChange} placeholder="Ex: Adjoua Koffi" />
+
+          <Champ label="Nom de ta boutique" erreur={erreurs.boutique} name="boutique" value={form.boutique} onChange={handleChange} placeholder="Ex: Boutique Grâce" />
+
+          <Champ as="select" label="Secteur d&apos;activité" erreur={erreurs.secteur} name="secteur" value={form.secteur} onChange={handleChange}>
+            <option value="">Choisir un secteur</option>
+            <option value="alimentation">Alimentation</option>
+            <option value="electronique">Électronique</option>
+            <option value="mode">Mode et vêtements</option>
+            <option value="beaute">Beauté et cosmétiques</option>
+            <option value="autre">Autre</option>
           </Champ>
 
-          <Champ label="Nom de ta boutique" erreur={erreurs.boutique}>
-            <input name="boutique" value={form.boutique} onChange={handleChange} placeholder="Ex: Boutique Grâce" className="input-konect" />
-          </Champ>
+          <Champ label="Numéro de téléphone" erreur={erreurs.telephone} type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" />
 
-          <Champ label="Secteur d&apos;activité" erreur={erreurs.secteur}>
-            <select name="secteur" value={form.secteur} onChange={handleChange} className="input-konect">
-              <option value="">Choisir un secteur</option>
-              <option value="alimentation">Alimentation</option>
-              <option value="electronique">Électronique</option>
-              <option value="mode">Mode et vêtements</option>
-              <option value="beaute">Beauté et cosmétiques</option>
-              <option value="autre">Autre</option>
-            </select>
-          </Champ>
-
-          <Champ label="Numéro de téléphone" erreur={erreurs.telephone}>
-            <input type="tel" name="telephone" value={form.telephone} onChange={handleChange} placeholder="Ex: +229 01 97 00 00 00" className="input-konect" />
-          </Champ>
-
-          <Champ label="Zone / quartier" erreur={erreurs.zone}>
-            <input name="zone" value={form.zone} onChange={handleChange} placeholder="Ex: Cadjehoun, Akpakpa..." className="input-konect" />
-          </Champ>
+          <Champ label="Zone / quartier" erreur={erreurs.zone} name="zone" value={form.zone} onChange={handleChange} placeholder="Ex: Cadjehoun, Akpakpa..." />
 
           {erreurs.general && <p className="text-sm text-red-400">{erreurs.general}</p>}
 
@@ -142,15 +137,5 @@ export default function Commercant() {
         </form>
       </section>
     </main>
-  );
-}
-
-function Champ({ label, erreur, children }) {
-  return (
-    <div>
-      <label className="mb-1 block text-sm text-gray-400">{label}</label>
-      {children}
-      {erreur && <p className="mt-1 text-sm text-red-400">{erreur}</p>}
-    </div>
   );
 }
