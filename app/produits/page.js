@@ -5,6 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "../../components/Navbar";
 import { supabase } from "../../lib/supabase";
 
+function normaliserRecherche(texte) {
+  return texte.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
 export default function Produits() {
   const [produits, setProduits] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,12 +48,13 @@ export default function Produits() {
   }, []);
 
   const filtres = useMemo(() => {
+    const terme = normaliserRecherche(recherche);
     return produits.filter((p) => {
       const nom = p.nom || "";
       const categorieProduit = p.categorie || "";
       const matchRecherche =
-        nom.toLowerCase().includes(recherche.toLowerCase()) ||
-        categorieProduit.toLowerCase().includes(recherche.toLowerCase());
+        normaliserRecherche(nom).includes(terme) ||
+        normaliserRecherche(categorieProduit).includes(terme);
       const matchCategorie = categorie === "" || categorieProduit === categorie;
       return matchRecherche && matchCategorie;
     });
@@ -90,8 +95,24 @@ export default function Produits() {
         {loading && <p className="text-gray-500">Chargement...</p>}
         {erreur && <p className="text-red-400">{erreur}</p>}
 
-        {!loading && !erreur && filtres.length === 0 && (
+        {!loading && !erreur && produits.length === 0 && (
           <p className="text-gray-500">Aucun produit disponible pour l&apos;instant.</p>
+        )}
+
+        {!loading && !erreur && produits.length > 0 && filtres.length === 0 && (
+          <div>
+            <p className="text-gray-400">Aucun produit ne correspond à votre recherche.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setRecherche("");
+                setCategorie("");
+              }}
+              className="mt-4 rounded-full border border-white px-4 py-2 text-sm font-semibold transition hover:bg-white hover:text-black"
+            >
+              Effacer les filtres
+            </button>
+          </div>
         )}
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">

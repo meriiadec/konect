@@ -143,9 +143,9 @@ export default function AjouterProduit() {
             <Link href="/produits" className="rounded-full bg-orange-500 px-8 py-4 font-semibold transition hover:bg-orange-400">
               Voir le catalogue
             </Link>
-            <Link href="/produits/ajouter" className="rounded-full border border-white px-8 py-4 font-semibold transition hover:bg-white hover:text-black">
+            <button type="button" onClick={() => setEnvoye(false)} className="rounded-full border border-white px-8 py-4 font-semibold transition hover:bg-white hover:text-black">
               Ajouter un autre
-            </Link>
+            </button>
           </div>
         </div>
       </main>
