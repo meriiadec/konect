@@ -30,10 +30,12 @@ Crée un fichier `.env.local`, puis renseigne :
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `ADMIN_PASSWORD`
-- `ADMIN_SESSION_SECRET`
+- `ADMIN_SESSION_SECRET` (obligatoire pour signer les sessions admin, distinct de `ADMIN_PASSWORD` ; génère-le avec `openssl rand -hex 32`).
 - `SUPABASE_SERVICE_ROLE_KEY` (obligatoire pour le chargement du tableau de bord et la modération des produits ; côté serveur uniquement, sans préfixe `NEXT_PUBLIC_`).
 
-Ne partage jamais `.env.local`, `ADMIN_PASSWORD` ou `SUPABASE_SERVICE_ROLE_KEY`.
+Ne partage jamais `.env.local`, `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` ou `SUPABASE_SERVICE_ROLE_KEY`.
+
+Après 5 échecs de connexion admin dans une fenêtre de 15 minutes, les tentatives suivantes reçoivent un statut `429` avec `Retry-After` jusqu'à la fin de cette fenêtre. La limite est par IP sur Vercel (en-tête fourni par la plateforme) et commune aux clients sans IP de confiance. Les compteurs sont en mémoire : ils sont réinitialisés au redémarrage et ne sont pas partagés entre les instances. Pour une limite globale en déploiement multi-instance, utilise un limiteur partagé.
 
 ## Pages principales
 

@@ -18,9 +18,14 @@ const hooks = registerHooks({
 });
 const { GET } = await import("../app/api/admin/session/route.js");
 const { PATCH } = await import("../app/api/admin/products/[id]/route.js");
+const { POST } = await import("../app/api/admin-login/route.js");
 hooks.deregister();
 
 process.env.ADMIN_SESSION_SECRET = "test-secret";
+const testSecret = process.env.ADMIN_SESSION_SECRET;
+const testPassword = "test-password";
+process.env.ADMIN_PASSWORD = testPassword;
+delete process.env.VERCEL;
 process.env.NEXT_PUBLIC_SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-key";
 
@@ -38,6 +43,92 @@ function updateProduct(cookie, statut = "published") {
   });
   return PATCH(request, { params: Promise.resolve({ id: "1" }) });
 }
+
+function login(password, headers = {}) {
+  return POST(new NextRequest("http://localhost/api/admin-login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...headers },
+    body: JSON.stringify({ password }),
+  }));
+}
+
+for (const [name, invalidSecret] of [
+  ["missing", undefined],
+  ["equal to the admin password", testPassword],
+]) {
+  test(`login returns a configuration error when the session secret is ${name}`, async () => {
+    if (invalidSecret === undefined) delete process.env.ADMIN_SESSION_SECRET;
+    else process.env.ADMIN_SESSION_SECRET = invalidSecret;
+
+    try {
+      const response = await login(testPassword);
+      assert.equal(response.status, 500);
+      assert.match((await response.json()).message, /ADMIN_SESSION_SECRET/);
+      assert.equal(response.cookies.get(COOKIE_NAME), undefined);
+    } finally {
+      process.env.ADMIN_SESSION_SECRET = testSecret;
+    }
+  });
+
+  test(`session signing fails and password-signed sessions are rejected when the secret is ${name}`, () => {
+    process.env.ADMIN_PASSWORD = "different-test-password";
+    process.env.ADMIN_SESSION_SECRET = testPassword;
+    try {
+      const cookie = createAdminSessionValue();
+      process.env.ADMIN_PASSWORD = testPassword;
+      if (invalidSecret === undefined) delete process.env.ADMIN_SESSION_SECRET;
+      else process.env.ADMIN_SESSION_SECRET = invalidSecret;
+
+      assert.throws(() => createAdminSessionValue(), /ADMIN_SESSION_SECRET/);
+      assert.equal(verifyAdminSessionValue(cookie), false);
+    } finally {
+      process.env.ADMIN_PASSWORD = testPassword;
+      process.env.ADMIN_SESSION_SECRET = testSecret;
+    }
+  });
+}
+
+test("login throttles repeated failures until the window expires", async (t) => {
+  const windowMs = 15 * 60 * 1000;
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const response = await login("incorrect", { "x-forwarded-for": `192.0.2.${attempt}` });
+    assert.equal(response.status, 401);
+    assert.equal(response.cookies.get(COOKIE_NAME), undefined);
+  }
+
+  const blocked = await login(testPassword, { "x-vercel-forwarded-for": "192.0.2.6" });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get("Retry-After"), "900");
+  assert.equal(blocked.cookies.get(COOKIE_NAME), undefined);
+
+  now += windowMs;
+  const allowed = await login(testPassword);
+  assert.equal(allowed.status, 200);
+  assert.equal(verifyAdminSessionValue(allowed.cookies.get(COOKIE_NAME)?.value), true);
+});
+
+test("login separates Vercel IPs and clears failures after a successful login", async () => {
+  process.env.VERCEL = "1";
+  const first = { "x-vercel-forwarded-for": "192.0.2.1" };
+  const second = { "x-vercel-forwarded-for": "192.0.2.2" };
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      assert.equal((await login("incorrect", first)).status, 401);
+    }
+    assert.equal((await login(testPassword, first)).status, 200);
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      assert.equal((await login("incorrect", first)).status, 401);
+    }
+    assert.equal((await login("incorrect", first)).status, 429);
+    assert.equal((await login(testPassword, second)).status, 200);
+  } finally {
+    delete process.env.VERCEL;
+  }
+});
 
 test("missing and malformed cookies return 401 from both admin routes", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json([]));
